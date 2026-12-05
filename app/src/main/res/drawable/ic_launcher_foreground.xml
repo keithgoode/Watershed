@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft drop shadow beneath the Watershed droplet -->
+    <path
+        android:pathData="M54,24 C54,24 78,51 78,66 A24,24 0 1,1 30,66 C30,51 54,24 54,24 Z"
+        android:fillColor="#30091E33"
+        android:translateY="2.5" />
+
+    <!-- Outer crisp white-frosted droplet border -->
+    <path
+        android:pathData="M54,21.5 C54,21.5 79.5,50 79.5,65.5 A25.5,25.5 0 1,1 28.5,65.5 C28.5,50 54,21.5 54,21.5 Z"
+        android:fillColor="#F0FFFFFF" />
+
+    <!-- Clipped inner Watershed diorama inside the water drop -->
+    <group>
+        <clip-path android:pathData="M54,24 C54,24 77.5,50.5 77.5,65.5 A23.5,23.5 0 1,1 30.5,65.5 C30.5,50.5 54,24 54,24 Z" />
+
+        <!-- Crisp sky inside upper tip of the drop -->
+        <path android:pathData="M28,22h52v46h-52z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="54"
+                    android:startY="24"
+                    android:endX="54"
+                    android:endY="64">
+                    <item android:color="#FF46A7E6" android:offset="0.0" />
+                    <item android:color="#FF9BD8F7" android:offset="0.65" />
+                    <item android:color="#FFFAD4A5" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Enchanted Rock pink-granite dome -->
+        <path android:pathData="M28,63 C32,53 40,48 49,48 C58,48 64,53 68,63 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="48"
+                    android:startY="48"
+                    android:endX="48"
+                    android:endY="63">
+                    <item android:color="#FFE09B84" android:offset="0.0" />
+                    <item android:color="#FFB36D5C" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Distant Hill Country right ridge -->
+        <path
+            android:pathData="M57,63 L65,54 L73,56 L80,53 L80,63 Z"
+            android:fillColor="#FF8E6E5C" />
+
+        <!-- Far-shore Hill Country Live Oak treeline -->
+        <path
+            android:pathData="M28,63 C32,59 37,59 41,61 C45,58 51,58 55,61 C59,58 65,58 69,60 C73,58 77,59 80,63 Z"
+            android:fillColor="#FF3F7338" />
+
+        <!-- Lake Travis deep rippling water filling the lower half of the drop -->
+        <path android:pathData="M28,62h52v30h-52z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="54"
+                    android:startY="62"
+                    android:endX="54"
+                    android:endY="90">
+                    <item android:color="#FF2A88C9" android:offset="0.0" />
+                    <item android:color="#FF155C94" android:offset="0.65" />
+                    <item android:color="#FF0E406B" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Shimmering Lake Travis wave ribbons -->
+        <path
+            android:pathData="M31,68 Q42,65 54,68 T77,68"
+            android:strokeColor="#B8E7FF"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M34,74.5 Q45,72 56,74.5 T75,74.5"
+            android:strokeColor="#80D4F7"
+            android:strokeWidth="2.0"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M40,81 Q54,78.5 68,81"
+            android:strokeColor="#66C5F0"
+            android:strokeWidth="1.8"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+
+        <!-- Glossy sunlight specular highlight on upper-left curve of the water drop -->
+        <path
+            android:pathData="M48,32 C42,40 36,50 35,60"
+            android:strokeColor="#66FFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+    </group>
+</vector>

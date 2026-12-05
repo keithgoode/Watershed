@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Clean monochrome themed icon: Watershed droplet with carved wave curve -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,23 C54,23 77.5,50 77.5,65.5 A23.5,23.5 0 1,1 30.5,65.5 C30.5,50 54,23 54,23 Z M37.5,67 C42,64.5 48,64.5 54,67 C60,69.5 66,69.5 70.5,67 C68.5,73.5 62,78.5 54,78.5 C46,78.5 39.5,73.5 37.5,67 Z" />
+</vector>
