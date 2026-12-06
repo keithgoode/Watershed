@@ -34,19 +34,23 @@ class ReminderReceiver : BroadcastReceiver() {
             }
             ReminderScheduler.ACTION_SIP_SUCCESS -> {
                 val slotIndex = intent.getIntExtra(ReminderScheduler.EXTRA_SLOT_INDEX, -1)
-                if (slotIndex >= 0) {
-                    repo.recordSlotSuccess(slotIndex, settings = settings)
+                val updatedSettings = if (slotIndex >= 0) {
+                    repo.recordTimelySipOutcome(slotIndex = slotIndex, success = true, settings = settings).settings
+                } else {
+                    settings
                 }
-                NotificationManagerCompat.from(context).cancel(ReminderScheduler.NOTIFICATION_ID)
-                ReminderScheduler.scheduleNextReminder(context, settings)
+                ReminderScheduler.cancelActiveReminderNotification(context)
+                ReminderScheduler.scheduleNextReminder(context, updatedSettings)
             }
             ReminderScheduler.ACTION_SIP_MISSED -> {
                 val slotIndex = intent.getIntExtra(ReminderScheduler.EXTRA_SLOT_INDEX, -1)
-                if (slotIndex >= 0) {
-                    repo.recordSlotMissed(slotIndex, settings = settings)
+                val updatedSettings = if (slotIndex >= 0) {
+                    repo.recordTimelySipOutcome(slotIndex = slotIndex, success = false, settings = settings).settings
+                } else {
+                    settings
                 }
-                NotificationManagerCompat.from(context).cancel(ReminderScheduler.NOTIFICATION_ID)
-                ReminderScheduler.scheduleNextReminder(context, settings)
+                ReminderScheduler.cancelActiveReminderNotification(context)
+                ReminderScheduler.scheduleNextReminder(context, updatedSettings)
             }
         }
     }

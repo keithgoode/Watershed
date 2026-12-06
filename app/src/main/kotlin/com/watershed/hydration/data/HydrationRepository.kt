@@ -9,6 +9,7 @@ import com.watershed.hydration.domain.DebugClock
 import com.watershed.hydration.domain.HydrationSettings
 import com.watershed.hydration.domain.ReminderSlot
 import com.watershed.hydration.domain.SlotStatus
+import com.watershed.hydration.domain.UnlockableCreature
 import com.watershed.hydration.domain.WatershedEngine
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -16,6 +17,13 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 import kotlin.math.roundToInt
+
+data class TimelySipOutcome(
+    val record: DailyHydrationRecord,
+    val settings: HydrationSettings,
+    val shouldOfferReward: Boolean,
+    val partyBargeCelebration: Boolean,
+)
 
 class HydrationRepository(context: Context) {
 
@@ -153,6 +161,64 @@ class HydrationRepository(context: Context) {
 
     fun clearHistory() {
         prefs.edit().remove(KEY_DAILY_HISTORY).apply()
+    }
+
+    /**
+     * Shared handler used by both the in-app reminder pop-up AND Android notification actions
+     * so timely-sip streaks (5 consecutive sips -> reward unlock) stay 100% synchronized.
+     */
+    fun recordTimelySipOutcome(
+        slotIndex: Int,
+        success: Boolean,
+        nowEpochMillis: Long = System.currentTimeMillis(),
+        settings: HydrationSettings = loadSettings(),
+    ): TimelySipOutcome {
+        return if (success) {
+            val currentRecord = loadTodayRecord(settings)
+            val alreadyCompleted = currentRecord.slots.firstOrNull { it.index == slotIndex }?.status == SlotStatus.COMPLETED
+            val updatedRecord = recordSlotSuccess(slotIndex, nowEpochMillis = nowEpochMillis, settings = settings)
+
+            if (alreadyCompleted) {
+                return TimelySipOutcome(
+                    record = updatedRecord,
+                    settings = settings,
+                    shouldOfferReward = settings.pendingCreatureUnlock &&
+                        settings.unlockedCreatures.size < UnlockableCreature.entries.size,
+                    partyBargeCelebration = false,
+                )
+            }
+
+            val target = WatershedEngine.REWARD_STREAK_TARGET
+            val hasLockedRewards = settings.unlockedCreatures.size < UnlockableCreature.entries.size
+            val nextStreak = settings.timelySipStreak + 1
+            val shouldOfferReward = hasLockedRewards && nextStreak >= target
+            val partyBargeCelebration = !shouldOfferReward &&
+                nextStreak >= target &&
+                UnlockableCreature.PARTY_BARGE in settings.unlockedCreatures
+
+            val persistedStreak = if (nextStreak >= target && !shouldOfferReward) 0 else nextStreak
+            val updatedSettings = settings.copy(
+                timelySipStreak = persistedStreak,
+                pendingCreatureUnlock = settings.pendingCreatureUnlock || shouldOfferReward,
+            )
+            saveSettings(updatedSettings)
+            TimelySipOutcome(
+                record = updatedRecord,
+                settings = updatedSettings,
+                shouldOfferReward = shouldOfferReward,
+                partyBargeCelebration = partyBargeCelebration,
+            )
+        } else {
+            val updatedRecord = recordSlotMissed(slotIndex, settings = settings)
+            val updatedSettings = settings.copy(timelySipStreak = 0)
+            saveSettings(updatedSettings)
+            TimelySipOutcome(
+                record = updatedRecord,
+                settings = updatedSettings,
+                shouldOfferReward = false,
+                partyBargeCelebration = false,
+            )
+        }
     }
 
     fun recordSlotSuccess(

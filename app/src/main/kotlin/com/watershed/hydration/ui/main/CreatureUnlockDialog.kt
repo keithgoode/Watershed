@@ -81,7 +81,7 @@ fun CreatureUnlockDialog(
                         modifier = Modifier.size(22.dp),
                     )
                     Text(
-                        text = "1-Hour Hydration Streak!",
+                        text = "5-Sip Hydration Streak!",
                         style = MaterialTheme.typography.titleMedium,
                         color = Color(0xFFFFD54F),
                         fontWeight = FontWeight.Bold,
@@ -211,23 +211,15 @@ private fun CreaturePortraitCard(
                         }
                     }
                 }
-                Column(
+                Text(
+                    text = creature.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(8.dp),
-                ) {
-                    Text(
-                        text = creature.displayName,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = creature.habitatTag,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFFFE082),
-                    )
-                }
+                        .padding(10.dp),
+                )
             }
             Spacer(modifier = Modifier.height(2.dp))
             Text(

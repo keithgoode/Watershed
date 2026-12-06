@@ -295,7 +295,7 @@ fun SettingsSheet(
                             color = Color(0xFF1B7FA8),
                         )
                         Text(
-                            text = "Log 3 consecutive timely sips (1 full hour) to unlock a new Lake Travis or Hill Country surprise.",
+                            text = "Log 5 consecutive timely sips to unlock a new Lake Travis or Hill Country surprise.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -395,7 +395,7 @@ fun SettingsSheet(
                             onClick = onDebugOpenUnlockDialog,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("Test 1-Hour Unlock Pop-Up")
+                            Text("Test 5-Sip Unlock Pop-Up")
                         }
 
                         FlowRow(
@@ -556,31 +556,16 @@ private fun GalleryRewardCard(
                         )
                     }
                 }
-                Column(
+                Text(
+                    text = creature.displayName,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(8.dp),
-                ) {
-                    Text(
-                        text = creature.displayName,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = creature.habitatTag,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isUnlocked) Color(0xFFFFE082) else Color.White.copy(alpha = 0.72f),
-                    )
-                }
+                        .padding(10.dp),
+                )
             }
-            Text(
-                text = creature.folkloreBlurb,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            )
         }
     }
 }

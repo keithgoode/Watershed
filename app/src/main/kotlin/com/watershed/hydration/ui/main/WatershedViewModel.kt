@@ -152,15 +152,23 @@ class WatershedViewModel(application: Application) : AndroidViewModel(applicatio
             dueSlot != null &&
             dueSlot.index != lastAutoPromptedSlotIndex
 
-        val popupSlot = forcedSlot ?: dueSlot ?: _uiState.value.activeReminderSlot
+        val popupSlot = forcedSlot ?: dueSlot ?: _uiState.value.activeReminderSlot?.let { prev ->
+            record.slots.firstOrNull { it.index == prev.index } ?: prev
+        }
+        val slotAlreadyResolved = popupSlot != null &&
+            (popupSlot.status == SlotStatus.COMPLETED || popupSlot.status == SlotStatus.MISSED || popupSlot.status == SlotStatus.BACKFILLED)
         val showPopup = when {
-            forcedSlot != null -> true
+            forcedSlot != null && !slotAlreadyResolved -> true
             shouldAutoPrompt -> {
                 lastAutoPromptedSlotIndex = dueSlot.index
                 true
             }
+            slotAlreadyResolved -> false
             else -> _uiState.value.showReminderPopup
         }
+
+        val hasPendingUnlock = settings.pendingCreatureUnlock &&
+            settings.unlockedCreatures.size < UnlockableCreature.entries.size
 
         val multiDaySummary = WatershedEngine.evaluateMultiDayProgress(
             history = repository.loadHistory(),
@@ -176,6 +184,7 @@ class WatershedViewModel(application: Application) : AndroidViewModel(applicatio
                 multiDaySummary = multiDaySummary,
                 activeReminderSlot = popupSlot,
                 showReminderPopup = showPopup,
+                showCreatureUnlockDialog = if (hasPendingUnlock) true else it.showCreatureUnlockDialog,
                 isNotificationsPaused = isPaused,
                 pausedStatusLabel = pausedLabel,
                 nextReminderLabel = nextLabel,
@@ -232,27 +241,26 @@ class WatershedViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun onReminderSuccess() {
         val slot = _uiState.value.activeReminderSlot ?: return
-        val settings = _uiState.value.settings
-        val updated = repository.recordSlotSuccess(slot.index, settings = settings)
+        val settings = repository.loadSettings()
+        val outcome = repository.recordTimelySipOutcome(
+            slotIndex = slot.index,
+            success = true,
+            settings = settings,
+        )
+        val updated = outcome.record
+        val updatedSettings = outcome.settings
+        val shouldOfferReward = outcome.shouldOfferReward
+        val partyBargeCelebration = outcome.partyBargeCelebration
 
-        // Increment consecutive timely-sip streak (3 timely 20-min sips = 1 full hour!)
-        val hasLockedRewards = settings.unlockedCreatures.size < UnlockableCreature.entries.size
-        val nextStreak = settings.timelySipStreak + 1
-        val shouldOfferReward = hasLockedRewards && nextStreak >= 3
-        val partyBargeCelebration = !shouldOfferReward &&
-            nextStreak >= 3 &&
-            UnlockableCreature.PARTY_BARGE in settings.unlockedCreatures
-
-        val persistedStreak = if (nextStreak >= 3 && !shouldOfferReward) 0 else nextStreak
-        val updatedSettings = settings.copy(timelySipStreak = persistedStreak)
-        repository.saveSettings(updatedSettings)
+        // Dismiss any active Android notification for this reminder immediately
+        ReminderScheduler.cancelActiveReminderNotification(getApplication())
 
         var celebrationNote: String? = null
         if (partyBargeCelebration) {
-            // 1-hour streak celebration: launch the Lake Travis Party Barge!
+            // 5-sip streak celebration: launch the Lake Travis Party Barge!
             forcedCreature = UnlockableCreature.PARTY_BARGE
             forcedCreatureTriggerId += 1
-            celebrationNote = "1-hour streak! The Lake Travis Party Barge is cruising by to celebrate!"
+            celebrationNote = "${WatershedEngine.REWARD_STREAK_TARGET}-sip streak! The Lake Travis Party Barge is cruising by to celebrate!"
         } else if (!shouldOfferReward && updatedSettings.unlockedCreatures.isNotEmpty()) {
             // Every timely sip triggers one of the user's unlocked rewards (avoiding immediate repeats)
             val nonBarge = updatedSettings.unlockedCreatures.filter { it != UnlockableCreature.PARTY_BARGE }
@@ -274,7 +282,7 @@ class WatershedViewModel(application: Application) : AndroidViewModel(applicatio
             record = updated,
             settings = updatedSettings,
             statusMessage = when {
-                shouldOfferReward -> "1 full hour of timely sips! Choose a Central Texas reward to unlock."
+                shouldOfferReward -> "${WatershedEngine.REWARD_STREAK_TARGET} consecutive timely sips! Choose a Central Texas reward to unlock."
                 celebrationNote != null -> celebrationNote
                 else -> "Logged ${updatedSettings.sipAmountOz} oz sip for ${slot.formattedTime()} — brief shower passing over Lake Travis."
             },
@@ -284,25 +292,30 @@ class WatershedViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun onReminderMissed() {
         val slot = _uiState.value.activeReminderSlot ?: return
-        val settings = _uiState.value.settings
-        val updated = repository.recordSlotMissed(slot.index, settings = settings)
-        // Missing a sip resets the 1-hour timely-sip reward streak
-        val updatedSettings = settings.copy(timelySipStreak = 0)
-        repository.saveSettings(updatedSettings)
+        val settings = repository.loadSettings()
+        val outcome = repository.recordTimelySipOutcome(
+            slotIndex = slot.index,
+            success = false,
+            settings = settings,
+        )
+        // Dismiss any active Android notification for this reminder immediately
+        ReminderScheduler.cancelActiveReminderNotification(getApplication())
+
         _uiState.update { it.copy(showReminderPopup = false) }
         applyRecord(
-            record = updated,
-            settings = updatedSettings,
+            record = outcome.record,
+            settings = outcome.settings,
             statusMessage = "Marked ${slot.formattedTime()} missed — drought monitor updated.",
         )
-        ReminderScheduler.scheduleNextReminder(getApplication(), updatedSettings)
+        ReminderScheduler.scheduleNextReminder(getApplication(), outcome.settings)
     }
 
     fun onClaimCreatureReward(creature: UnlockableCreature) {
-        val settings = _uiState.value.settings
+        val settings = repository.loadSettings()
         val updatedSettings = settings.copy(
             unlockedCreatures = settings.unlockedCreatures + creature,
             timelySipStreak = 0,
+            pendingCreatureUnlock = false,
         )
         repository.saveSettings(updatedSettings)
         forcedCreature = creature
@@ -317,6 +330,10 @@ class WatershedViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun dismissCreatureUnlockDialog() {
+        val settings = repository.loadSettings()
+        if (settings.pendingCreatureUnlock) {
+            repository.saveSettings(settings.copy(pendingCreatureUnlock = false))
+        }
         _uiState.update { it.copy(showCreatureUnlockDialog = false) }
     }
 

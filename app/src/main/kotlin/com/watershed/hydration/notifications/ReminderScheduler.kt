@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.core.app.NotificationManagerCompat
 import com.watershed.hydration.R
 import com.watershed.hydration.domain.DebugClock
 import com.watershed.hydration.domain.HydrationSettings
@@ -189,6 +190,10 @@ object ReminderScheduler {
             triggerAtMillis,
             pendingIntent,
         )
+    }
+
+    fun cancelActiveReminderNotification(context: Context) {
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
     }
 
     fun cancelScheduledReminder(context: Context) {

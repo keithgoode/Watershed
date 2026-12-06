@@ -241,8 +241,9 @@ data class HydrationSettings(
     val notificationsPausedUntilRealMillis: Long = 0L, // Long.MAX_VALUE = paused until manually resumed
     val soundEnabled: Boolean = true,
     val notificationSound: NotificationSoundOption = NotificationSoundOption.WATER_DROP,
-    // Persistent 1-hour timely-sip streak & unlocked Texas cryptid/wildlife Easter eggs
+    // Persistent consecutive timely-sip streak & unlocked Texas cryptid/wildlife Easter eggs
     val timelySipStreak: Int = 0,
+    val pendingCreatureUnlock: Boolean = false,
     val unlockedCreatures: Set<UnlockableCreature> = emptySet(),
     // Debug-only simulation clock (ignored & hidden in release builds)
     val debugTimeScale: Int = 1,

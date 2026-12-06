@@ -18,9 +18,9 @@ class WatershedEngineTest {
     }
 
     @Test
-    fun consecutiveMissedSipsEscalateDroughtFireDangerAndDesertification() {
+    fun consecutiveMissedSipsEscalateAcrossFullWorkday() {
         val slots = WatershedEngine.generateSlots(defaultSettings).mapIndexed { idx, slot ->
-            if (idx < 8) slot.copy(status = SlotStatus.MISSED) else slot
+            if (idx < 22) slot.copy(status = SlotStatus.MISSED) else slot
         }
 
         val state = WatershedEngine.evaluate(
@@ -30,26 +30,27 @@ class WatershedEngineTest {
             nowEpochMillis = 1_000_000L,
         )
 
-        assertEquals(8, state.consecutiveMissed)
+        assertEquals(22, state.consecutiveMissed)
         assertEquals(DroughtSeverity.D4_EXCEPTIONAL, state.droughtSeverity)
         assertEquals(FireDangerRating.EXTREME, state.fireDangerRating)
-        assertTrue("Large wildfires should be active", state.fireIntensity >= 0.8f)
+        assertTrue("Large wildfires should be active late in the day", state.fireIntensity >= 0.8f)
         assertTrue("Prolonged extreme drought should transition terrain toward desert", state.desertification >= 0.75f)
-        assertTrue("Lake should be severely depleted", state.lakeLevel < 0.20f)
+        assertTrue("Lake should be severely depleted by end of day", state.lakeLevel < 0.20f)
         assertEquals(FloodSeverity.NONE, state.floodSeverity)
     }
 
     @Test
-    fun mildAndSevereDroughtIncreaseFireDangerProgressively() {
-        val mildSlots = WatershedEngine.generateSlots(defaultSettings).mapIndexed { idx, slot ->
-            if (idx < 1) slot.copy(status = SlotStatus.MISSED) else slot
+    fun missingOneHourOnlyNudgesToD0AndMiddayHitsSevereDrought() {
+        val oneHourSlots = WatershedEngine.generateSlots(defaultSettings).mapIndexed { idx, slot ->
+            if (idx < 3) slot.copy(status = SlotStatus.MISSED) else slot
         }
-        val mildState = WatershedEngine.evaluate(mildSlots, emptyList(), defaultSettings, 1_000_000L)
-        assertEquals(DroughtSeverity.D0_ABNORMALLY_DRY, mildState.droughtSeverity)
-        assertEquals(FireDangerRating.MODERATE, mildState.fireDangerRating)
+        val oneHourState = WatershedEngine.evaluate(oneHourSlots, emptyList(), defaultSettings, 1_000_000L)
+        assertEquals(DroughtSeverity.D0_ABNORMALLY_DRY, oneHourState.droughtSeverity)
+        assertEquals(FireDangerRating.MODERATE, oneHourState.fireDangerRating)
+        assertEquals(0f, oneHourState.fireIntensity, 0.01f)
 
         val severeSlots = WatershedEngine.generateSlots(defaultSettings).mapIndexed { idx, slot ->
-            if (idx < 3) slot.copy(status = SlotStatus.MISSED) else slot
+            if (idx < 10) slot.copy(status = SlotStatus.MISSED) else slot
         }
         val severeState = WatershedEngine.evaluate(severeSlots, emptyList(), defaultSettings, 1_000_000L)
         assertEquals(DroughtSeverity.D2_SEVERE, severeState.droughtSeverity)

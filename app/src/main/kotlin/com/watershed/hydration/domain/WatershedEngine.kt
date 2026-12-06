@@ -9,12 +9,16 @@ import kotlin.math.roundToInt
  */
 object WatershedEngine {
 
+    const val REWARD_STREAK_TARGET = 5
+
     private const val BASELINE_HEALTH = 1.0f
-    private const val RECOVERY_PER_SIP = 0.08f
-    private const val STREAK_BONUS = 0.02f
-    private const val BACKFILL_RECOVERY = 0.07f
-    private const val BASE_MISS_PENALTY = 0.14f
-    private const val STREAK_MISS_STEP = 0.032f
+    private const val RECOVERY_PER_SIP = 0.055f
+    private const val STREAK_BONUS = 0.012f
+    private const val BACKFILL_RECOVERY = 0.045f
+    // Stretched across the full workday (~27 slots) so total devastation (D4) only occurs
+    // near the end of the day (~19-20 consecutive missed sips / ~6.5-7 hours of neglect).
+    private const val BASE_MISS_PENALTY = 0.036f
+    private const val STREAK_MISS_STEP = 0.004f
 
     fun generateSlots(settings: HydrationSettings): List<ReminderSlot> {
         val count = settings.totalSlots.coerceAtLeast(1)
@@ -114,7 +118,7 @@ object WatershedEngine {
                     consecutiveCompleted = 0
                     consecutiveMissed += 1
                     totalMissed += 1
-                    val penalty = BASE_MISS_PENALTY + ((consecutiveMissed - 1).coerceAtMost(4) * STREAK_MISS_STEP)
+                    val penalty = BASE_MISS_PENALTY + ((consecutiveMissed - 1).coerceAtMost(5) * STREAK_MISS_STEP)
                     health = (health - penalty).coerceAtLeast(0f)
                     if (health < 0.34f) {
                         extremeDroughtTicks += 1
@@ -184,22 +188,19 @@ object WatershedEngine {
             }
         }
 
-        // Prolonged extreme drought transitions the Hill Country into arid desert.
-        // Begins after 2+ ticks spent in Extreme/Exceptional drought and reaches full desert by 5+ ticks.
+        // Prolonged extreme drought transitions the Hill Country into arid desert gradually
+        // late in the workday (begins after 3+ ticks in Extreme/Exceptional drought).
         val desertification = if (health >= 0.34f || floodLevel >= 0.45f) {
             0f
         } else {
-            ((extremeDroughtTicks - 1).coerceAtLeast(0) / 4f).coerceIn(0f, 1f)
+            ((extremeDroughtTicks - 2).coerceAtLeast(0) / 5f).coerceIn(0f, 1f)
         }
 
         // 24-hour Lake Level model:
         // Starts at 1.00 (100% full, zero exposed limestone) each day.
-        // Unlike the Drought Monitor (which can fully heal with steady sips), Lake Travis
-        // reflects the cumulative reality of missed rainfall across the 24-hour day:
-        // missed slots permanently lower the day's lake ceiling, with only partial recovery
-        // from consistent sips, while flash floods temporarily spike it above 100%.
-        val missedRainfallLoss = totalMissed * 0.095f
-        val steadyRefill = (totalOnTime * 0.020f + totalBackfilled * 0.015f).coerceAtMost(missedRainfallLoss * 0.45f)
+        // Scales across the full workday so Lake Travis recedes steadily instead of drying out early.
+        val missedRainfallLoss = totalMissed * 0.042f
+        val steadyRefill = (totalOnTime * 0.015f + totalBackfilled * 0.011f).coerceAtMost(missedRainfallLoss * 0.45f)
         val desertDryOut = desertification * 0.14f
         val floodSurge = floodLevel * (0.36f + (1f - health) * 0.25f)
         val baseWithSurge = 1.0f - missedRainfallLoss + steadyRefill - desertDryOut + floodSurge

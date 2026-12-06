@@ -301,14 +301,34 @@ fun MainScreen(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
+                    val resolvedSlots = state.slots.count {
+                        it.status == com.watershed.hydration.domain.SlotStatus.COMPLETED ||
+                            it.status == com.watershed.hydration.domain.SlotStatus.BACKFILLED ||
+                            it.status == com.watershed.hydration.domain.SlotStatus.MISSED
+                    }
+                    val isLateInWorkday = resolvedSlots >= (state.settings.totalSlots * 0.72f).roundToInt().coerceAtLeast(1)
+                    val eco = state.ecosystem
                     val statusSummary = when {
-                        state.ecosystem.totalOzToday == 0 &&
-                            (state.ecosystem.droughtSeverity == DroughtSeverity.D4_EXCEPTIONAL || state.ecosystem.lakeLevel <= 0.12f) ->
+                        eco.floodSeverity != FloodSeverity.NONE ->
+                            eco.floodSeverity.description
+                        eco.droughtSeverity == DroughtSeverity.D4_EXCEPTIONAL && eco.totalOzToday == 0 && isLateInWorkday ->
                             "You've effectively killed the Lake Travis cove. Shame on you."
-                        state.ecosystem.floodSeverity != FloodSeverity.NONE ->
-                            state.ecosystem.floodSeverity.description
+                        eco.droughtSeverity == DroughtSeverity.OPTIMAL && eco.consecutiveMissed >= 1 ->
+                            "Caution: Without proper rainfall totals, the Hill Country cove's ecosystem could be in danger."
+                        eco.droughtSeverity == DroughtSeverity.D0_ABNORMALLY_DRY && eco.hydrationHealth >= 0.81f ->
+                            "Caution: Without proper rainfall totals, the Hill Country cove's ecosystem could be in danger."
+                        eco.droughtSeverity == DroughtSeverity.D0_ABNORMALLY_DRY ->
+                            "Caution: Dry air is settling over Lake Travis — a steady sip will keep drought away."
+                        eco.droughtSeverity == DroughtSeverity.D1_MODERATE && eco.hydrationHealth >= 0.63f ->
+                            "Shoreline limestone is showing and grass is yellowing. Time for a sip."
+                        eco.droughtSeverity == DroughtSeverity.D1_MODERATE ->
+                            "Caution: Extended dry spells are starting to stress the cove's vegetation and wildlife."
+                        eco.droughtSeverity == DroughtSeverity.D2_SEVERE && eco.hydrationHealth >= 0.45f ->
+                            "Lake Travis is dropping and deer forage is thinning. Small brush fires are possible."
+                        eco.droughtSeverity == DroughtSeverity.D2_SEVERE ->
+                            "Caution: Severe drought conditions are taking hold across the Hill Country cove."
                         else ->
-                            state.ecosystem.droughtSeverity.description
+                            eco.droughtSeverity.description
                     }
                     OutlinedHudText(
                         text = statusSummary,
