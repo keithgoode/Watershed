@@ -221,6 +221,17 @@ private fun CreaturePortraitCard(
                         .padding(10.dp),
                 )
             }
+            if (creature == UnlockableCreature.BAT_COLONY) {
+                Text(
+                    text = "Note: Will only appear between sunset and sunrise daily.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.78f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = if (isUnlocked) "Active in cove" else "Tap to Unlock",

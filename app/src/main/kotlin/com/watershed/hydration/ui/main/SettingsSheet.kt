@@ -566,6 +566,14 @@ private fun GalleryRewardCard(
                         .padding(10.dp),
                 )
             }
+            if (creature == UnlockableCreature.BAT_COLONY) {
+                Text(
+                    text = "Note: Will only appear between sunset and sunrise daily.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                )
+            }
         }
     }
 }

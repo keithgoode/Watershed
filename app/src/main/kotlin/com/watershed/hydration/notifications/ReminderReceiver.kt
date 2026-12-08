@@ -111,17 +111,36 @@ class ReminderReceiver : BroadcastReceiver() {
         } else {
             NotificationCompat.PRIORITY_HIGH
         }
+        val successAction = NotificationCompat.Action.Builder(
+            0,
+            "Success (+$sipOz oz)",
+            successPendingIntent,
+        ).build()
+        val missedAction = NotificationCompat.Action.Builder(
+            0,
+            "Missed",
+            missedPendingIntent,
+        ).build()
+
+        val wearableExtender = NotificationCompat.WearableExtender()
+            .addAction(successAction)
+            .addAction(missedAction)
+
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_water_drop)
             .setColor(0xFF1B7FA8.toInt())
             .setContentTitle("Time for your $sipOz oz sip")
             .setContentText("Keep Lake Travis & Central Texas hydrated — tap Success or Missed.")
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setLocalOnly(false)
             .setPriority(priority)
             .setSilent(soundOption == com.watershed.hydration.domain.NotificationSoundOption.SILENT)
             .setAutoCancel(true)
             .setContentIntent(openAppPendingIntent)
-            .addAction(0, "Success (+$sipOz oz)", successPendingIntent)
-            .addAction(0, "Missed", missedPendingIntent)
+            .addAction(successAction)
+            .addAction(missedAction)
+            .extend(wearableExtender)
             .build()
 
         NotificationManagerCompat.from(context).notify(ReminderScheduler.NOTIFICATION_ID, notification)

@@ -43,7 +43,8 @@ import com.watershed.hydration.domain.EcosystemState
 import com.watershed.hydration.domain.TexasSeason
 import com.watershed.hydration.domain.UnlockableCreature
 import com.watershed.hydration.domain.WeatherEventType
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -272,99 +273,86 @@ fun CentralTexasTerrainCanvas(
     var activeEgg by remember { mutableStateOf<ActiveEasterEgg?>(null) }
     val eggProgress = remember { Animatable(0f) }
 
-    // Immediate celebratory cameo whenever the user unlocks a new creature reward!
+    val forcedEggChannel = remember { Channel<UnlockableCreature>(Channel.CONFLATED) }
+
+    // Queue celebratory / timely-sip cameos into the single animation loop (never cancelling it!)
     LaunchedEffect(state.forcedEasterEggTriggerId) {
         val unlocked = state.forcedEasterEggCreature ?: return@LaunchedEffect
         if (state.forcedEasterEggTriggerId <= 0) return@LaunchedEffect
-        val kind = when (unlocked) {
-            UnlockableCreature.CHUPACABRA -> EasterEggKind.CHUPACABRA
-            UnlockableCreature.JACKALOPE -> EasterEggKind.JACKALOPE
-            UnlockableCreature.THUNDERBIRD -> EasterEggKind.THUNDERBIRD
-            UnlockableCreature.BAT_COLONY -> EasterEggKind.BAT_COLONY
-            UnlockableCreature.RATTLESNAKE -> EasterEggKind.RATTLESNAKE
-            UnlockableCreature.MOUNTAIN_LION -> EasterEggKind.MOUNTAIN_LION
-            UnlockableCreature.PARTY_BARGE -> EasterEggKind.PARTY_BARGE
-        }
-        val egg = ActiveEasterEgg(
-            kind = kind,
-            goingRight = Random.nextBoolean(),
-            altitudeFrac = when (kind) {
-                EasterEggKind.THUNDERBIRD -> 0.175f
-                EasterEggKind.BAT_COLONY -> 0.21f
-                EasterEggKind.CHUPACABRA -> 0.690f
-                EasterEggKind.JACKALOPE -> 0.696f
-                EasterEggKind.MOUNTAIN_LION -> 0.688f
-                EasterEggKind.RATTLESNAKE -> 0.802f
-                EasterEggKind.PARTY_BARGE -> 0.525f
-                else -> 0.20f
-            },
-        )
-        activeEgg = egg
-        eggProgress.snapTo(0f)
-        val duration = when (kind) {
-            EasterEggKind.CHUPACABRA -> 5_800
-            EasterEggKind.JACKALOPE -> 6_200
-            EasterEggKind.MOUNTAIN_LION -> 7_400
-            EasterEggKind.RATTLESNAKE -> 9_000
-            EasterEggKind.THUNDERBIRD -> 9_200
-            EasterEggKind.BAT_COLONY -> 11_500
-            EasterEggKind.PARTY_BARGE -> 18_500
-            else -> 8_000
-        }
-        eggProgress.animateTo(1f, animationSpec = tween(durationMillis = duration, easing = LinearEasing))
-        if (activeEgg == egg) activeEgg = null
+        forcedEggChannel.trySend(unlocked)
     }
 
+    // Single unified animation loop owns activeEgg & eggProgress exclusively so forced cameos
+    // and ambient animations can never cancel each other or stall the loop.
     LaunchedEffect(Unit) {
+        var isFirstWait = true
+        var lastKind: EasterEggKind? = null
         while (true) {
-            // Shorter ambient interval (11–24s) so the world feels lively without getting crowded
-            delay(Random.nextLong(11_000L, 24_000L))
-            if (activeEgg != null) continue
-            if (latestStorm > 0.35f && UnlockableCreature.THUNDERBIRD !in latestUnlocked) continue
+            // Quick initial cameo (8–14s after opening), then a lively 35–70s cadence (~1 min)
+            val waitMs = if (isFirstWait) {
+                isFirstWait = false
+                Random.nextLong(8_000L, 14_000L)
+            } else {
+                Random.nextLong(35_000L, 70_000L)
+            }
 
-            val candidates = buildList {
-                if (latestStorm <= 0.35f) {
-                    if (latestLakeLevel > 0.42f && latestFlood < 0.48f) {
-                        add(EasterEggKind.BOAT_AND_SKIER)
-                        add(EasterEggKind.BOAT_AND_SKIER)
-                        add(EasterEggKind.BOAT_AND_SKIER)
-                        if (UnlockableCreature.PARTY_BARGE in latestUnlocked) {
-                            add(EasterEggKind.PARTY_BARGE)
-                            add(EasterEggKind.PARTY_BARGE)
+            val forcedCreature = withTimeoutOrNull(waitMs) { forcedEggChannel.receive() }
+
+            val chosen: EasterEggKind = if (forcedCreature != null) {
+                when (forcedCreature) {
+                    UnlockableCreature.CHUPACABRA -> EasterEggKind.CHUPACABRA
+                    UnlockableCreature.JACKALOPE -> EasterEggKind.JACKALOPE
+                    UnlockableCreature.THUNDERBIRD -> EasterEggKind.THUNDERBIRD
+                    UnlockableCreature.BAT_COLONY -> EasterEggKind.BAT_COLONY
+                    UnlockableCreature.RATTLESNAKE -> EasterEggKind.RATTLESNAKE
+                    UnlockableCreature.MOUNTAIN_LION -> EasterEggKind.MOUNTAIN_LION
+                    UnlockableCreature.PARTY_BARGE -> EasterEggKind.PARTY_BARGE
+                }
+            } else {
+                if (latestStorm > 0.35f && UnlockableCreature.THUNDERBIRD !in latestUnlocked) continue
+                val candidates = buildList {
+                    if (latestStorm <= 0.35f) {
+                        if (latestLakeLevel > 0.32f && latestFlood < 0.48f) {
+                            add(EasterEggKind.BOAT_AND_SKIER)
+                            add(EasterEggKind.BOAT_AND_SKIER)
+                            if (UnlockableCreature.PARTY_BARGE in latestUnlocked) {
+                                add(EasterEggKind.PARTY_BARGE)
+                                add(EasterEggKind.PARTY_BARGE)
+                            }
                         }
-                    }
-                    // Keep UFO & high-altitude jet frequent even when all 7 rewards are unlocked
-                    add(EasterEggKind.HIGH_PLANE)
-                    add(EasterEggKind.HIGH_PLANE)
-                    add(EasterEggKind.HIGH_PLANE)
-                    add(EasterEggKind.UFO)
-                    add(EasterEggKind.UFO)
-                    add(EasterEggKind.UFO)
-                    if (UnlockableCreature.CHUPACABRA in latestUnlocked) {
-                        add(EasterEggKind.CHUPACABRA)
-                    }
-                    if (UnlockableCreature.JACKALOPE in latestUnlocked) {
-                        add(EasterEggKind.JACKALOPE)
-                    }
-                    if (UnlockableCreature.RATTLESNAKE in latestUnlocked) {
-                        add(EasterEggKind.RATTLESNAKE)
-                    }
-                    if (UnlockableCreature.MOUNTAIN_LION in latestUnlocked) {
-                        add(EasterEggKind.MOUNTAIN_LION)
-                    }
-                    if (UnlockableCreature.BAT_COLONY in latestUnlocked) {
-                        add(EasterEggKind.BAT_COLONY)
-                        if (latestNight > 0.25f) {
+                        add(EasterEggKind.HIGH_PLANE)
+                        add(EasterEggKind.HIGH_PLANE)
+                        add(EasterEggKind.UFO)
+                        add(EasterEggKind.UFO)
+                        if (UnlockableCreature.CHUPACABRA in latestUnlocked) {
+                            add(EasterEggKind.CHUPACABRA)
+                        }
+                        if (UnlockableCreature.JACKALOPE in latestUnlocked) {
+                            add(EasterEggKind.JACKALOPE)
+                        }
+                        if (UnlockableCreature.RATTLESNAKE in latestUnlocked) {
+                            add(EasterEggKind.RATTLESNAKE)
+                        }
+                        if (UnlockableCreature.MOUNTAIN_LION in latestUnlocked) {
+                            add(EasterEggKind.MOUNTAIN_LION)
+                        }
+                        // Austin's Mexican free-tailed bats are nocturnal: sunset to sunrise only
+                        if (UnlockableCreature.BAT_COLONY in latestUnlocked && latestNight > 0f) {
+                            add(EasterEggKind.BAT_COLONY)
                             add(EasterEggKind.BAT_COLONY)
                         }
                     }
+                    if (UnlockableCreature.THUNDERBIRD in latestUnlocked) {
+                        add(EasterEggKind.THUNDERBIRD)
+                    }
                 }
-                if (UnlockableCreature.THUNDERBIRD in latestUnlocked) {
-                    add(EasterEggKind.THUNDERBIRD)
-                }
+                if (candidates.isEmpty()) continue
+                val distinct = candidates.filter { it != lastKind }
+                val pool = if (distinct.isNotEmpty()) distinct else candidates
+                pool[Random.nextInt(pool.size)]
             }
-            if (candidates.isEmpty()) continue
-            val chosen = candidates[Random.nextInt(candidates.size)]
+
+            lastKind = chosen
             val egg = ActiveEasterEgg(
                 kind = chosen,
                 goingRight = Random.nextBoolean(),
@@ -381,8 +369,6 @@ fun CentralTexasTerrainCanvas(
                     EasterEggKind.RATTLESNAKE -> 0.802f
                 },
             )
-            activeEgg = egg
-            eggProgress.snapTo(0f)
             val duration = when (chosen) {
                 EasterEggKind.BOAT_AND_SKIER -> 14_000
                 EasterEggKind.PARTY_BARGE -> 18_500
@@ -395,8 +381,13 @@ fun CentralTexasTerrainCanvas(
                 EasterEggKind.THUNDERBIRD -> 9_200
                 EasterEggKind.BAT_COLONY -> 11_500
             }
-            eggProgress.animateTo(1f, animationSpec = tween(durationMillis = duration, easing = LinearEasing))
-            if (activeEgg == egg) activeEgg = null
+            try {
+                activeEgg = egg
+                eggProgress.snapTo(0f)
+                eggProgress.animateTo(1f, animationSpec = tween(durationMillis = duration, easing = LinearEasing))
+            } finally {
+                if (activeEgg == egg) activeEgg = null
+            }
         }
     }
 

@@ -262,13 +262,28 @@ class WatershedViewModel(application: Application) : AndroidViewModel(applicatio
             forcedCreatureTriggerId += 1
             celebrationNote = "${WatershedEngine.REWARD_STREAK_TARGET}-sip streak! The Lake Travis Party Barge is cruising by to celebrate!"
         } else if (!shouldOfferReward && updatedSettings.unlockedCreatures.isNotEmpty()) {
-            // Every timely sip triggers one of the user's unlocked rewards (avoiding immediate repeats)
-            val nonBarge = updatedSettings.unlockedCreatures.filter { it != UnlockableCreature.PARTY_BARGE }
-            val pool = if (nonBarge.isNotEmpty()) nonBarge else updatedSettings.unlockedCreatures.toList()
-            val filtered = if (pool.size > 1) pool.filter { it != forcedCreature } else pool
-            val chosen = filtered.random()
-            forcedCreature = chosen
-            forcedCreatureTriggerId += 1
+            // Every timely sip triggers one of the user's unlocked rewards (avoiding immediate repeats,
+            // and keeping the nocturnal Bat Colony restricted to sunset-to-sunrise).
+            val isSunsetToSunrise = SolarCalculator.calculate(
+                currentMinutesFromMidnight = DebugClock.effectiveMinutesFromMidnight(updatedSettings),
+            ).nightFactor > 0f
+            val eligible = updatedSettings.unlockedCreatures.filter { creature ->
+                creature != UnlockableCreature.PARTY_BARGE &&
+                    (creature != UnlockableCreature.BAT_COLONY || isSunsetToSunrise)
+            }
+            val pool = if (eligible.isNotEmpty()) {
+                eligible
+            } else {
+                updatedSettings.unlockedCreatures.filter { creature ->
+                    creature != UnlockableCreature.BAT_COLONY || isSunsetToSunrise
+                }
+            }
+            if (pool.isNotEmpty()) {
+                val filtered = if (pool.size > 1) pool.filter { it != forcedCreature } else pool
+                val chosen = filtered.random()
+                forcedCreature = chosen
+                forcedCreatureTriggerId += 1
+            }
         }
 
         _uiState.update {
