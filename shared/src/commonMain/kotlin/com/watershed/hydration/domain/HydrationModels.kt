@@ -41,7 +41,8 @@ data class ReminderSlot(
             hour24 > 12 -> hour24 - 12
             else -> hour24
         }
-        return "%d:%02d %s".format(hour12, minute, amPm)
+        val minutePadded = minute.toString().padStart(2, '0')
+        return "$hour12:$minutePadded $amPm"
     }
 }
 

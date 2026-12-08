@@ -32,4 +32,5 @@ plugins {
 
 rootProject.name = "Watershed"
 
+include(":shared")
 include(":app")

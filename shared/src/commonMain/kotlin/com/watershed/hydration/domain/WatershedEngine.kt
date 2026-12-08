@@ -1,5 +1,12 @@
 package com.watershed.hydration.domain
 
+import kotlinx.datetime.Clock
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToInt
 
 /**
@@ -279,7 +286,7 @@ object WatershedEngine {
     fun summarizeDay(
         record: DailyHydrationRecord,
         settings: HydrationSettings,
-        nowEpochMillis: Long = System.currentTimeMillis(),
+        nowEpochMillis: Long = Clock.System.now().toEpochMilliseconds(),
     ): DailyHistoryEntry {
         val eco = evaluate(
             slots = record.slots,
@@ -314,7 +321,7 @@ object WatershedEngine {
      */
     fun evaluateMultiDayProgress(
         history: List<DailyHistoryEntry>,
-        todayIso: String = java.time.LocalDate.now().toString(),
+        todayIso: String = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString(),
     ): MultiDaySummary {
         if (history.isEmpty()) return MultiDaySummary()
 
@@ -328,11 +335,12 @@ object WatershedEngine {
         // Longest consecutive streak across all recorded history
         var longestStreak = 0
         var runningStreak = 0
-        var prevDate: java.time.LocalDate? = null
+        var prevDate: LocalDate? = null
+        val oneDay = DatePeriod(days = 1)
         for (entry in sortedAsc) {
-            val parsed = runCatching { java.time.LocalDate.parse(entry.dateIso) }.getOrNull() ?: continue
+            val parsed = runCatching { LocalDate.parse(entry.dateIso) }.getOrNull() ?: continue
             if (entry.goalMet) {
-                runningStreak = if (prevDate != null && prevDate.plusDays(1) == parsed) {
+                runningStreak = if (prevDate != null && prevDate.plus(oneDay) == parsed) {
                     runningStreak + 1
                 } else {
                     1
@@ -346,24 +354,25 @@ object WatershedEngine {
         }
 
         // Current active streak (morning grace: if today isn't met yet, check starting from yesterday)
-        val todayDate = runCatching { java.time.LocalDate.parse(todayIso) }.getOrElse { java.time.LocalDate.now() }
+        val todayDate = runCatching { LocalDate.parse(todayIso) }
+            .getOrElse { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date }
         var currentStreak = 0
-        var cursor = if (byDate[todayIso]?.goalMet == true) todayDate else todayDate.minusDays(1)
+        var cursor = if (byDate[todayIso]?.goalMet == true) todayDate else todayDate.minus(oneDay)
         while (true) {
             val entry = byDate[cursor.toString()]
             if (entry != null && entry.goalMet) {
                 currentStreak++
-                cursor = cursor.minusDays(1)
+                cursor = cursor.minus(oneDay)
             } else {
                 break
             }
         }
 
         // Rolling 30-day window (today inclusive back 29 days)
-        val cutoff30 = todayDate.minusDays(29)
+        val cutoff30 = todayDate.minus(DatePeriod(days = 29))
         val last30Entries = sortedDesc.filter { entry ->
-            val d = runCatching { java.time.LocalDate.parse(entry.dateIso) }.getOrNull()
-            d != null && !d.isBefore(cutoff30) && !d.isAfter(todayDate)
+            val d = runCatching { LocalDate.parse(entry.dateIso) }.getOrNull()
+            d != null && d >= cutoff30 && d <= todayDate
         }
         val rolling30Hydrated = last30Entries.count { it.goalMet }
         val rolling30AvgConsistency = if (last30Entries.isEmpty()) {

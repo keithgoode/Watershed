@@ -64,6 +64,7 @@ class WatershedViewModel(application: Application) : AndroidViewModel(applicatio
     private var forcedCreatureTriggerId: Int = 0
 
     init {
+        DebugClock.isDebugBuild = com.watershed.hydration.BuildConfig.DEBUG
         ReminderScheduler.ensureNotificationChannel(application)
         refreshState(autoPromptIfDue = true)
         ReminderScheduler.scheduleNextReminder(application, _uiState.value.settings)

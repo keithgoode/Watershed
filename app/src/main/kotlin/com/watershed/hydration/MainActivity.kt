@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import com.watershed.hydration.domain.DebugClock
 import com.watershed.hydration.notifications.ReminderScheduler
 import com.watershed.hydration.ui.main.WatershedViewModel
 import com.watershed.hydration.ui.theme.WatershedTheme
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DebugClock.isDebugBuild = BuildConfig.DEBUG
 
         requestNotificationPermissionIfNeeded()
         handleReminderIntent(intent)

@@ -1,23 +1,30 @@
 package com.watershed.hydration.domain
 
-import com.watershed.hydration.BuildConfig
-import java.time.LocalTime
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.concurrent.Volatile
 
 /**
- * Debug-only time acceleration helper.
- * In release builds (BuildConfig.DEBUG == false), this always delegates directly to real wall time.
+ * Debug-only time acceleration helper (platform-independent KMP).
+ * Host platforms set [isDebugBuild] at startup (defaults to false for release safety).
  */
 object DebugClock {
 
+    @Volatile
+    var isDebugBuild: Boolean = false
+
     fun isFastMode(settings: HydrationSettings): Boolean =
-        BuildConfig.DEBUG && settings.debugTimeScale > 1 && settings.debugSimAnchorRealMillis > 0L
+        isDebugBuild && settings.debugTimeScale > 1 && settings.debugSimAnchorRealMillis > 0L
+
+    fun currentEpochMillis(): Long = Clock.System.now().toEpochMilliseconds()
 
     fun effectiveMinutesFromMidnight(
         settings: HydrationSettings,
-        nowRealMillis: Long = System.currentTimeMillis(),
+        nowRealMillis: Long = currentEpochMillis(),
     ): Int {
         if (!isFastMode(settings)) {
-            val now = LocalTime.now()
+            val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time
             return now.hour * 60 + now.minute
         }
         val elapsedRealMillis = (nowRealMillis - settings.debugSimAnchorRealMillis).coerceAtLeast(0L)
@@ -27,7 +34,7 @@ object DebugClock {
 
     fun effectiveEpochMillis(
         settings: HydrationSettings,
-        nowRealMillis: Long = System.currentTimeMillis(),
+        nowRealMillis: Long = currentEpochMillis(),
     ): Long {
         if (!isFastMode(settings)) return nowRealMillis
         val elapsedRealMillis = (nowRealMillis - settings.debugSimAnchorRealMillis).coerceAtLeast(0L)
@@ -36,7 +43,7 @@ object DebugClock {
 
     fun formatSimulatedClockBadge(
         settings: HydrationSettings,
-        nowRealMillis: Long = System.currentTimeMillis(),
+        nowRealMillis: Long = currentEpochMillis(),
     ): String? {
         if (!isFastMode(settings)) return null
         val mins = effectiveMinutesFromMidnight(settings, nowRealMillis)
@@ -48,6 +55,7 @@ object DebugClock {
             hour24 > 12 -> hour24 - 12
             else -> hour24
         }
-        return "${settings.debugTimeScale}x Debug • %d:%02d %s".format(hour12, minute, amPm)
+        val minutePadded = minute.toString().padStart(2, '0')
+        return "${settings.debugTimeScale}x Debug • $hour12:$minutePadded $amPm"
     }
 }

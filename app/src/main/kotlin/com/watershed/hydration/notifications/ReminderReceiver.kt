@@ -10,13 +10,16 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.watershed.hydration.BuildConfig
 import com.watershed.hydration.MainActivity
 import com.watershed.hydration.R
 import com.watershed.hydration.data.HydrationRepository
+import com.watershed.hydration.domain.DebugClock
 
 class ReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        DebugClock.isDebugBuild = BuildConfig.DEBUG
         val repo = HydrationRepository(context)
         val settings = repo.loadSettings()
 

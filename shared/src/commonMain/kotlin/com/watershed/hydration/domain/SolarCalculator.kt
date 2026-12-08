@@ -1,6 +1,9 @@
 package com.watershed.hydration.domain
 
-import java.time.LocalDate
+import kotlinx.datetime.Clock
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.math.PI
 import kotlin.math.acos
 import kotlin.math.cos
@@ -44,7 +47,7 @@ object SolarCalculator {
     private const val REF_NEW_MOON_EPOCH_DAY = 10962.76
 
     fun calculate(
-        date: LocalDate = LocalDate.now(),
+        date: LocalDate = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
         currentMinutesFromMidnight: Int,
         latitudeDeg: Double = LAKE_TRAVIS_LAT,
         longitudeDeg: Double = LAKE_TRAVIS_LON,
@@ -68,11 +71,11 @@ object SolarCalculator {
             0.002697 * cos(3 * gamma) +
             0.00148 * sin(3 * gamma)
 
-        val latRad = Math.toRadians(latitudeDeg)
-        val zenithRad = Math.toRadians(90.833)
+        val latRad = latitudeDeg * PI / 180.0
+        val zenithRad = 90.833 * PI / 180.0
         val cosHa = ((cos(zenithRad) / (cos(latRad) * cos(decl))) - tan(latRad) * tan(decl))
             .coerceIn(-1.0, 1.0)
-        val haDeg = Math.toDegrees(acos(cosHa))
+        val haDeg = acos(cosHa) * 180.0 / PI
 
         val solarNoonMinutes = 720.0 - 4.0 * longitudeDeg - eqTime + utcOffsetHours * 60.0
         val sunriseMinutes = (solarNoonMinutes - haDeg * 4.0).toInt().coerceIn(240, 540)
@@ -104,7 +107,7 @@ object SolarCalculator {
         }
 
         // Lunar phase & moonrise/moonset timing
-        val fractionalDay = date.toEpochDay() + (currentMinutesFromMidnight / 1440.0) - (utcOffsetHours / 24.0)
+        val fractionalDay = date.toEpochDays().toDouble() + (currentMinutesFromMidnight / 1440.0) - (utcOffsetHours / 24.0)
         val daysSinceNew = fractionalDay - REF_NEW_MOON_EPOCH_DAY
         val rawPhase = ((daysSinceNew % SYNODIC_MONTH_DAYS) + SYNODIC_MONTH_DAYS) % SYNODIC_MONTH_DAYS
         val lunarPhase = (rawPhase / SYNODIC_MONTH_DAYS).toFloat().coerceIn(0f, 1f)

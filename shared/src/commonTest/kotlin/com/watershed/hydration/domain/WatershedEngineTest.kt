@@ -1,8 +1,8 @@
 package com.watershed.hydration.domain
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class WatershedEngineTest {
 
@@ -33,9 +33,9 @@ class WatershedEngineTest {
         assertEquals(22, state.consecutiveMissed)
         assertEquals(DroughtSeverity.D4_EXCEPTIONAL, state.droughtSeverity)
         assertEquals(FireDangerRating.EXTREME, state.fireDangerRating)
-        assertTrue("Large wildfires should be active late in the day", state.fireIntensity >= 0.8f)
-        assertTrue("Prolonged extreme drought should transition terrain toward desert", state.desertification >= 0.75f)
-        assertTrue("Lake should be severely depleted by end of day", state.lakeLevel < 0.20f)
+        assertTrue(state.fireIntensity >= 0.8f, "Large wildfires should be active late in the day")
+        assertTrue(state.desertification >= 0.75f, "Prolonged extreme drought should transition terrain toward desert")
+        assertTrue(state.lakeLevel < 0.20f, "Lake should be severely depleted by end of day")
         assertEquals(FloodSeverity.NONE, state.floodSeverity)
     }
 
@@ -55,7 +55,7 @@ class WatershedEngineTest {
         val severeState = WatershedEngine.evaluate(severeSlots, emptyList(), defaultSettings, 1_000_000L)
         assertEquals(DroughtSeverity.D2_SEVERE, severeState.droughtSeverity)
         assertEquals(FireDangerRating.VERY_HIGH, severeState.fireDangerRating)
-        assertTrue("Small fires should break out at severe drought", severeState.fireIntensity in 0.4f..0.7f)
+        assertTrue(severeState.fireIntensity in 0.4f..0.7f, "Small fires should break out at severe drought")
     }
 
     @Test
@@ -70,8 +70,8 @@ class WatershedEngineTest {
         }
         val recoveringState = WatershedEngine.evaluate(recoveringSlots, emptyList(), defaultSettings, 1_000_000L)
 
-        assertTrue("Health should improve with consistent sips", recoveringState.hydrationHealth > droughtState.hydrationHealth)
-        assertTrue("Lake should refill", recoveringState.lakeLevel > droughtState.lakeLevel)
+        assertTrue(recoveringState.hydrationHealth > droughtState.hydrationHealth, "Health should improve with consistent sips")
+        assertTrue(recoveringState.lakeLevel > droughtState.lakeLevel, "Lake should refill")
         assertEquals(FloodSeverity.NONE, recoveringState.floodSeverity)
     }
 
@@ -95,8 +95,8 @@ class WatershedEngineTest {
         assertEquals(FloodSeverity.SEVERE, state.floodSeverity)
         assertEquals(FireDangerRating.LOW, state.fireDangerRating)
         assertEquals(0f, state.fireIntensity, 0.01f)
-        assertTrue("Flood should overflow Lake Travis banks", state.lakeLevel > 0.95f)
-        assertTrue("Consistency score should be penalized despite 108 oz total", state.consistencyScore < 50)
+        assertTrue(state.lakeLevel > 0.95f, "Flood should overflow Lake Travis banks")
+        assertTrue(state.consistencyScore < 50, "Consistency score should be penalized despite 108 oz total")
     }
 
     @Test
